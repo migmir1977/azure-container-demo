@@ -1,0 +1,62 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    environment:
+      POSTGRES_DB: colorsdb
+      POSTGRES_USER: colorsuser
+      POSTGRES_PASSWORD: colorspass
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U colorsuser -d colorsdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - app-net
+
+  api-pg:
+    build: ./container-api_pg
+    container_name: api-pg
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: colorsdb
+      POSTGRES_USER: colorsuser
+      POSTGRES_PASSWORD: colorspass
+    ports:
+      - "6000:6000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - app-net
+
+  colors:
+    build: ./container-colors
+    container_name: colors
+    environment:
+      DB_SERVICE_URL: http://api-pg:6000
+    ports:
+      - "5001:5001"
+    depends_on:
+      - api-pg
+    networks:
+      - app-net
+
+  sum:
+    build: ./container-sum
+    container_name: sum
+    ports:
+      - "5000:5000"
+    networks:
+      - app-net
+
+volumes:
+  postgres_data:
+
+networks:
+  app-net:
+    driver: bridge
